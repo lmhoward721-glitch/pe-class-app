@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mr. Howard's PE Class</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  font-family: "Comic Sans MS", "Comic Neue", cursive, sans-serif;
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+h1 { font-size: 2.5rem; margin-bottom: 10px; }
+
+.main-container {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-around;
+  align-items: center;
+  width: 100%;
+  max-width: 1000px;
+  height: 70%;
+}
+
+.team {
+  flex: 1;
+  margin: 0 10px;
+  padding: 20px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.team-name {
+  font-size: 5rem;
+  font-weight: bold;
+  margin-bottom: 10px;
+  text-align: center;
+  transition: color 0.2s;
+}
+
+.score { font-size: 5rem; margin: 10px 0; }
+
+.timer-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.timer {
+  font-size: 7rem;
+  margin: 0 20px;
+  cursor: pointer;
+  transition: color 0.2s;
+  text-align: center;
+}
+
+button {
+  margin: 5px;
+  padding: 15px 20px;
+  font-size: 1.5rem;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+input[type="text"], input[type="number"], select, input[type="color"] {
+  margin: 5px;
+  padding: 10px;
+  font-size: 1.2rem;
+}
+
+.settings { margin-top: 20px; }
+
+.hidden { display: none; }
+
+@media (max-width: 1024px) {
+  .main-container { flex-direction: column; height: 60%; }
+  .timer { font-size: 6rem; }
+  .team-name { font-size: 4rem; }
+  .score { font-size: 4rem; }
+}
+</style>
+</head>
+<body>
+<h1>Mr. Howard's PE Class</h1>
+
+<button id="toggleModeBtn" onclick="toggleMode()" style="background:#f39c12; color:white; font-size:1.5rem; margin-bottom:10px;">Switch to Class Mode</button>
+
+<div class="main-container" id="mainContainer">
+  <!-- Team 1 -->
+  <div class="team" id="team1" style="background:#007bff;">
+    <input type="text" id="team1NameInput" value="Team 1" class="team-name" onchange="updateTeamName(1)">
+    <input type="color" id="team1Color" value="#007bff" onchange="updateTeamColor(1)">
+    <div class="score" id="score1">0</div>
+    <div class="team-buttons">
+      <button onclick="changeScore(1,1)">+1</button>
+      <button onclick="changeScore(1,-1)">-1</button>
+    </div>
+  </div>
+
+  <!-- Timer -->
+  <div class="timer-container">
+    <div class="timer" id="timerDisplay" onclick="editTimer()">00:00</div>
+    <div class="settings" id="settings">
+      <button onclick="startPreset(1)">1 min</button>
+      <button onclick="startPreset(2)">2 min</button>
+      <button onclick="startPreset(3)">3 min</button>
+      <button onclick="startPreset(5)">5 min</button>
+      <button onclick="startTimer()">Start</button>
+      <button onclick="stopTimer()">Stop</button>
+      <button onclick="resetTimer()">Reset</button>
+      <button onclick="resetAll()" style="background:#444; color:white;">Reset All</button>
+      <button onclick="randomTeamColors()" style="background:#f39c12; color:white;">Random Colors</button>
+      <br><br>
+      <label for="theme">Theme:</label>
+      <select id="theme" onchange="changeTheme()">
+        <option value="black">⚫ Plain Black</option>
+        <option value="white">⚪ Plain White</option>
+      </select>
+      <br><br>
+      <input type="number" id="minutes" placeholder="Minutes" min="0" style="width:100px">
+      <input type="number" id="seconds" placeholder="Seconds" min="0" max="59" style="width:100px">
+    </div>
+  </div>
+
+  <!-- Team 2 -->
+  <div class="team" id="team2" style="background:#dc3545;">
+    <input type="text" id="team2NameInput" value="Team 2" class="team-name" onchange="updateTeamName(2)">
+    <input type="color" id="team2Color" value="#dc3545" onchange="updateTeamColor(2)">
+    <div class="score" id="score2">0</div>
+    <div class="team-buttons">
+      <button onclick="changeScore(2,1)">+1</button>
+      <button onclick="changeScore(2,-1)">-1</button>
+    </div>
+  </div>
+</div>
+
+<audio id="horn">
+  <source src="https://actions.google.com/sounds/v1/alarms/air_horn.ogg" type="audio/ogg">
+  <source src="https://actions.google.com/sounds/v1/alarms/air_horn.ogg" type="audio/mpeg">
+</audio>
+
+<script>
+let scores = [0,0];
+let timer;
+let timeLeft = 0;
+let timerRunning = false;
+let flashInterval = null;
+let flashState = false;
+let classMode = false;
+
+function toggleMode(){
+  classMode = !classMode;
+  const settings = document.getElementById("settings");
+  const teamInputs = document.querySelectorAll("input[type='text'], input[type='color']");
+  const teamButtons = document.querySelectorAll(".team-buttons");
+
+  if(classMode){
+    settings.classList.add("hidden");
+    teamInputs.forEach(el=>el.classList.add("hidden"));
+    teamButtons.forEach(el=>el.classList.add("hidden"));
+    document.getElementById("toggleModeBtn").innerText = "Switch to Teacher Mode";
+  } else {
+    settings.classList.remove("hidden");
+    teamInputs.forEach(el=>el.classList.remove("hidden"));
+    teamButtons.forEach(el=>el.classList.remove("hidden"));
+    document.getElementById("toggleModeBtn").innerText = "Switch to Class Mode";
+  }
+}
+
+function changeScore(team, amount){
+  scores[team-1] += amount;
+  if(scores[team-1]<0) scores[team-1]=0;
+  document.getElementById("score"+team).innerText = scores[team-1];
+  saveState();
+}
+
+function updateTeamName(team){ saveState(); }
+
+function updateTeamColor(team){
+  const color = document.getElementById("team"+team+"Color").value;
+  document.getElementById("team"+team).style.background = color;
+  saveState();
+}
+
+function randomTeamColors(){
+  const colors = ["#e74c3c","#2ecc71","#3498db","#f1c40f","#9b59b6","#e67e22","#1abc9c"];
+  document.getElementById("team1Color").value = colors[Math.floor(Math.random()*colors.length)];
+  document.getElementById("team2Color").value = colors[Math.floor(Math.random()*colors.length)];
+  updateTeamColor(1);
+  updateTeamColor(2);
+}
+
+function startPreset(minutes){
+  document.getElementById("minutes").value = minutes;
+  document.getElementById("seconds").value = 0;
+  startTimer();
+}
+
+function startTimer(){
+  let minutes=parseInt(document.getElementById("minutes").value)||0;
+  let seconds=parseInt(document.getElementById("seconds").value)||0;
+  timeLeft = minutes*60 + seconds;
+  if(timeLeft<=0) return;
+  if(!timerRunning){
+    clearInterval(timer);
+    timerRunning=true;
+    timer=setInterval(updateTimer,1000);
+    updateTimer();
+    saveState();
+  }
+}
+
+function updateTimer(){
+  if(timeLeft<=0){
+    clearInterval(timer);
+    timerRunning=false;
+    stopFlashing();
+    document.getElementById("timerDisplay").innerText="00:00";
+    document.getElementById("horn").play();
+    saveState();
+    return;
+  }
+
+  if(timeLeft<=10 && !flashInterval) startFlashing();
+
+  let m=Math.floor(timeLeft/60);
+  let s=timeLeft%60;
+  document.getElementById("timerDisplay").innerText=(m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+  timeLeft--;
+  saveState();
+}
+
+function stopTimer(){ clearInterval(timer); timerRunning=false; stopFlashing(); saveState(); }
+function resetTimer(){ clearInterval(timer); timerRunning=false; timeLeft=0; document.getElementById("timerDisplay").innerText="00:00"; stopFlashing(); saveState(); }
+function resetAll(){
+  clearInterval(timer); timerRunning=false; stopFlashing();
+  scores=[0,0]; timeLeft=0;
+  document.getElementById("score1").innerText=0;
+  document.getElementById("score2").innerText=0;
+  document.getElementById("timerDisplay").innerText="00:00";
+  document.getElementById("team1NameInput").value="Team 1";
+  document.getElementById("team2NameInput").value="Team 2";
+  document.getElementById("team1Color").value="#007bff";
+  document.getElementById("team2Color").value="#dc3545";
+  document.getElementById("team1").style.background="#007bff";
+  document.getElementById("team2").style.background="#dc3545";
+  document.getElementById("theme").value="black";
+  document.getElementById("minutes").value="";
+  document.getElementById("seconds").value="";
+  changeTheme();
+  saveState();
+}
+
+function editTimer(){
+  let current = document.getElementById("timerDisplay").innerText.split(":");
+  document.getElementById("minutes").value = parseInt(current[0],10);
+  document.getElementById("seconds").value = parseInt(current[1],10);
+}
+
+function startFlashing(){
+  const team1Color = document.getElementById("team1Color").value;
+  const team2Color = document.getElementById("team2Color").value;
+  const team1Name = document.getElementById("team1NameInput");
+  const team2Name = document.getElementById("team2NameInput");
+  const timerDisplay = document.getElementById("timerDisplay");
+  flashInterval = setInterval(()=>{
+    if(flashState){
+      document.body.style.background = team1Color;
+      if(!classMode){
+        team1Name.style.color = team2Color;
+        team2Name.style.color = team1Color;
+      }
+      timerDisplay.style.color = team2Color;
+    } else {
+      document.body.style.background = team2Color;
+      if(!classMode){
+        team1Name.style.color = team1Color;
+        team2Name.style.color = team2Color;
+      }
+      timerDisplay.style.color = team1Color;
+    }
+    flashState = !flashState;
+  },500);
+}
+
+function stopFlashing(){
+  clearInterval(flashInterval);
+  flashInterval=null;
+  flashState=false;
+  changeTheme();
+  document.getElementById("team1NameInput").style.color = "white";
+  document.getElementById("team2NameInput").style.color = "white";
+  document.getElementById("timerDisplay").style.color = "white";
+}
+
+function changeTheme(){
+  let theme=document.getElementById("theme").value;
+  if(theme==="white"){
+    document.body.style.background="#ffffff";
+    document.body.style.color="#000";
+    document.getElementById("timerDisplay").style.color="#000";
+  } else {
+    document.body.style.background="#000000";
+    document.body.style.color="#fff";
+    document.getElementById("timerDisplay").style.color="#fff";
+  }
+}
+
+function saveState(){
+  let state={
+    scores:scores,
+    timeLeft:timeLeft,
+    timerRunning:timerRunning,
+    theme:document.getElementById("theme").value,
+    team1Name:document.getElementById("team1NameInput").value,
+    team2Name:document.getElementById("team2NameInput").value,
+    team1Color:document.getElementById("team1Color").value,
+    team2Color:document.getElementById("team2Color").value
+  };
+  localStorage.setItem("peScoreboard",JSON.stringify(state));
+}
+
+function loadState(){
+  let saved=localStorage.getItem("peScoreboard");
+  if(saved){
+    let state=JSON.parse(saved);
+    scores=state.scores||[0,0];
+    document.getElementById("score1").innerText=scores[0];
+    document.getElementById("score2").innerText=scores[1];
+    timeLeft=state.timeLeft||0;
+    timerRunning=state.timerRunning||false;
+    document.getElementById("theme").value=state.theme||"black";
+    document.getElementById("team1NameInput").value=state.team1Name||"Team 1";
+    document.getElementById("team2NameInput").value=state.team2Name||"Team 2";
+    document.getElementById("team1Color").value=state.team1Color||"#007bff";
+    document.getElementById("team2Color").value=state.team2Color||"#dc3545";
+    updateTeamColor(1);
+    updateTeamColor(2);
+    changeTheme();
+    updateTimerDisplay();
+    if(timerRunning && timeLeft>0){clearInterval(timer); timer=setInterval(updateTimer,1000);}
+  }
+}
+
+function updateTimerDisplay(){
+  let m=Math.floor(timeLeft/60);
+  let s=timeLeft%60;
+  document.getElementById("timerDisplay").innerText=(m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+}
+
+window.onload=loadState;
+</script>
+</body>
+</html>
